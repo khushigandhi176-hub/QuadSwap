@@ -1,0 +1,474 @@
+{
+  "entities": {
+    "StudentProfile": {
+      "title": "StudentProfile",
+      "description": "Public-safe verified campus badge profile for a student (no PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "collegeName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "collegeDomain": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "collegeVerified": {
+          "type": "boolean"
+        },
+        "verificationMethod": {
+          "type": "string",
+          "enum": ["pending", "google_edu", "email_code"]
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "graduationYear": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "collegeName",
+        "collegeDomain",
+        "collegeVerified",
+        "verificationMethod",
+        "department",
+        "graduationYear",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudentAccount": {
+      "title": "StudentAccount",
+      "description": "Strictly private PII document containing student email addresses.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "authEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "collegeEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "authEmail", "collegeEmail", "createdAt", "updatedAt"]
+    },
+    "EmailVerification": {
+      "title": "EmailVerification",
+      "description": "Private 6-digit academic email verification challenge.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "targetEmail": {
+          "type": "string",
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.(edu|ac\\.[a-z]{2,3}|edu\\.[a-z]{2,3}|college|university)$",
+          "maxLength": 160
+        },
+        "collegeDomain": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "collegeName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "code": {
+          "type": "string",
+          "pattern": "^[0-9]{6}$",
+          "minLength": 6,
+          "maxLength": 6
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "verified"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "targetEmail",
+        "collegeDomain",
+        "collegeName",
+        "code",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Listing": {
+      "title": "Listing",
+      "description": "Semester project material available to sell, borrow, rent, or lend.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "ownerCollege": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "ownerCollegeDomain": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 100
+        },
+        "ownerVerified": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1000
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Electronics & Kits",
+            "Lab Coats & Safety",
+            "Books & Notes",
+            "Drafting & Tools",
+            "Other Gear"
+          ]
+        },
+        "transactionMode": {
+          "type": "string",
+          "enum": ["sell", "borrow", "rent", "lend"]
+        },
+        "campusScope": {
+          "type": "string",
+          "enum": ["same_college", "all_colleges"]
+        },
+        "price": {
+          "type": "number"
+        },
+        "priceUnit": {
+          "type": "string",
+          "enum": ["total", "per_week", "per_semester", "free"]
+        },
+        "depositAmount": {
+          "type": "number"
+        },
+        "durationDays": {
+          "type": "number"
+        },
+        "condition": {
+          "type": "string",
+          "enum": ["Like New", "Good", "Used - Functional"]
+        },
+        "semesterUsed": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "courseCode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "imageKey": {
+          "type": "string",
+          "enum": ["arduino", "lab_coat", "books", "drafting", "hero"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["available", "reserved", "completed", "archived"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "ownerName",
+        "ownerCollege",
+        "ownerCollegeDomain",
+        "ownerVerified",
+        "title",
+        "description",
+        "category",
+        "transactionMode",
+        "campusScope",
+        "price",
+        "priceUnit",
+        "depositAmount",
+        "durationDays",
+        "condition",
+        "semesterUsed",
+        "courseCode",
+        "imageKey",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExchangeRequest": {
+      "title": "ExchangeRequest",
+      "description": "Buy, borrow, rent, or lend coordination request between two verified students.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "listingId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "listingTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "transactionMode": {
+          "type": "string",
+          "enum": ["sell", "borrow", "rent", "lend"]
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "ownerCollege": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "requesterId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "requesterName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "requesterCollege": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "requesterCollegeDomain": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 100
+        },
+        "requesterVerified": {
+          "type": "boolean"
+        },
+        "proposedTerms": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 300
+        },
+        "message": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 600
+        },
+        "meetupSpot": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "accepted",
+            "declined",
+            "returned",
+            "completed",
+            "cancelled"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "listingId",
+        "listingTitle",
+        "transactionMode",
+        "ownerId",
+        "ownerName",
+        "ownerCollege",
+        "requesterId",
+        "requesterName",
+        "requesterCollege",
+        "requesterCollegeDomain",
+        "requesterVerified",
+        "proposedTerms",
+        "message",
+        "meetupSpot",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RequestMessage": {
+      "title": "RequestMessage",
+      "description": "Coordination message attached to an exchange request.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "requestId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "requesterId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "senderId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "requestId",
+        "ownerId",
+        "requesterId",
+        "senderId",
+        "senderName",
+        "text",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/studentProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/StudentProfile" },
+      "description": "Owner-scoped public-safe campus verification badge and academic profile."
+    },
+    "/studentAccounts/{userId}": {
+      "schema": { "$ref": "#/entities/StudentAccount" },
+      "description": "Owner-only private PII email storage."
+    },
+    "/emailVerifications/{userId}": {
+      "schema": { "$ref": "#/entities/EmailVerification" },
+      "description": "Owner-only 6-digit academic email verification challenge."
+    },
+    "/listings/{listingId}": {
+      "schema": { "$ref": "#/entities/Listing" },
+      "description": "Semester project materials posted by verified college students."
+    },
+    "/exchangeRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/ExchangeRequest" },
+      "description": "Participant-only exchange requests for selling, borrowing, renting, or lending items."
+    },
+    "/exchangeRequests/{requestId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/RequestMessage" },
+      "description": "Participant-only coordination messages for an exchange request."
+    }
+  }
+}

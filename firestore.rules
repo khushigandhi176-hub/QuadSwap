@@ -1,0 +1,419 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAcademicEmail(email) {
+      return email is string &&
+        email.size() >= 6 &&
+        email.size() <= 160 &&
+        email.matches('^[^@\\s]+@[^@\\s]+\\.(edu|ac\\.[a-z]{2,3}|edu\\.[a-z]{2,3}|college|university)$');
+    }
+
+    function isAcademicDomain(domain) {
+      return domain is string &&
+        domain.size() >= 4 &&
+        domain.size() <= 100 &&
+        domain.matches('^[a-zA-Z0-9.-]+\\.(edu|ac\\.[a-z]{2,3}|edu\\.[a-z]{2,3}|college|university)$');
+    }
+
+    function isValidStudentProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'collegeName', 'collegeDomain',
+          'collegeVerified', 'verificationMethod', 'department',
+          'graduationYear', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'collegeName', 'collegeDomain',
+          'collegeVerified', 'verificationMethod', 'department',
+          'graduationYear', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.collegeName is string && data.collegeName.size() <= 120 &&
+        data.collegeDomain is string && data.collegeDomain.size() <= 100 &&
+        data.collegeVerified is bool &&
+        data.verificationMethod in ['pending', 'google_edu', 'email_code'] &&
+        data.department is string && data.department.size() <= 80 &&
+        data.graduationYear is string && data.graduationYear.size() <= 10 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        (
+          (!data.collegeVerified && data.verificationMethod == 'pending') ||
+          (
+            data.collegeVerified == true &&
+            data.collegeName.size() >= 2 &&
+            isAcademicDomain(data.collegeDomain) &&
+            (
+              (data.verificationMethod == 'google_edu' && isAcademicEmail(request.auth.token.email)) ||
+              (
+                data.verificationMethod == 'email_code' &&
+                exists(/databases/$(database)/documents/emailVerifications/$(request.auth.uid)) &&
+                get(/databases/$(database)/documents/emailVerifications/$(request.auth.uid)).data.status == 'verified' &&
+                get(/databases/$(database)/documents/emailVerifications/$(request.auth.uid)).data.collegeDomain == data.collegeDomain
+              )
+            )
+          )
+        );
+    }
+
+    function isValidStudentAccount(data) {
+      return data.keys().hasAll(['uid', 'authEmail', 'collegeEmail', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'authEmail', 'collegeEmail', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.authEmail is string && data.authEmail.size() >= 5 && data.authEmail.size() <= 160 &&
+        data.collegeEmail is string && data.collegeEmail.size() <= 160 &&
+        (data.collegeEmail == '' || isAcademicEmail(data.collegeEmail)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEmailVerification(data) {
+      return data.keys().hasAll([
+          'uid', 'targetEmail', 'collegeDomain', 'collegeName',
+          'code', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'targetEmail', 'collegeDomain', 'collegeName',
+          'code', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        isAcademicEmail(data.targetEmail) &&
+        isAcademicDomain(data.collegeDomain) &&
+        data.collegeName is string && data.collegeName.size() >= 2 && data.collegeName.size() <= 120 &&
+        data.code is string && data.code.size() == 6 && data.code.matches('^[0-9]{6}$') &&
+        data.status in ['pending', 'verified'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidListing(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'ownerName', 'ownerCollege', 'ownerCollegeDomain',
+          'ownerVerified', 'title', 'description', 'category', 'transactionMode',
+          'campusScope', 'price', 'priceUnit', 'depositAmount', 'durationDays',
+          'condition', 'semesterUsed', 'courseCode', 'imageKey', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'ownerName', 'ownerCollege', 'ownerCollegeDomain',
+          'ownerVerified', 'title', 'description', 'category', 'transactionMode',
+          'campusScope', 'price', 'priceUnit', 'depositAmount', 'durationDays',
+          'condition', 'semesterUsed', 'courseCode', 'imageKey', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80 &&
+        data.ownerCollege is string && data.ownerCollege.size() >= 2 && data.ownerCollege.size() <= 120 &&
+        isAcademicDomain(data.ownerCollegeDomain) &&
+        data.ownerVerified == true &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+        data.description is string && data.description.size() >= 10 && data.description.size() <= 1000 &&
+        data.category in [
+          'Electronics & Kits', 'Lab Coats & Safety',
+          'Books & Notes', 'Drafting & Tools', 'Other Gear'
+        ] &&
+        data.transactionMode in ['sell', 'borrow', 'rent', 'lend'] &&
+        data.campusScope in ['same_college', 'all_colleges'] &&
+        (data.price is int || data.price is float) && data.price >= 0 && data.price <= 10000 &&
+        data.priceUnit in ['total', 'per_week', 'per_semester', 'free'] &&
+        (data.depositAmount is int || data.depositAmount is float) && data.depositAmount >= 0 && data.depositAmount <= 10000 &&
+        (data.durationDays is int || data.durationDays is float) && data.durationDays >= 0 && data.durationDays <= 365 &&
+        data.condition in ['Like New', 'Good', 'Used - Functional'] &&
+        data.semesterUsed is string && data.semesterUsed.size() <= 40 &&
+        data.courseCode is string && data.courseCode.size() <= 40 &&
+        data.imageKey in ['arduino', 'lab_coat', 'books', 'drafting', 'hero'] &&
+        data.status in ['available', 'reserved', 'completed', 'archived'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidExchangeRequest(data) {
+      return data.keys().hasAll([
+          'id', 'listingId', 'listingTitle', 'transactionMode',
+          'ownerId', 'ownerName', 'ownerCollege',
+          'requesterId', 'requesterName', 'requesterCollege',
+          'requesterCollegeDomain', 'requesterVerified',
+          'proposedTerms', 'message', 'meetupSpot', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'listingId', 'listingTitle', 'transactionMode',
+          'ownerId', 'ownerName', 'ownerCollege',
+          'requesterId', 'requesterName', 'requesterCollege',
+          'requesterCollegeDomain', 'requesterVerified',
+          'proposedTerms', 'message', 'meetupSpot', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.listingId) &&
+        data.listingTitle is string && data.listingTitle.size() >= 1 && data.listingTitle.size() <= 120 &&
+        data.transactionMode in ['sell', 'borrow', 'rent', 'lend'] &&
+        isValidId(data.ownerId) &&
+        data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80 &&
+        data.ownerCollege is string && data.ownerCollege.size() >= 2 && data.ownerCollege.size() <= 120 &&
+        isValidId(data.requesterId) &&
+        data.ownerId != data.requesterId &&
+        data.requesterName is string && data.requesterName.size() >= 1 && data.requesterName.size() <= 80 &&
+        data.requesterCollege is string && data.requesterCollege.size() >= 2 && data.requesterCollege.size() <= 120 &&
+        isAcademicDomain(data.requesterCollegeDomain) &&
+        data.requesterVerified == true &&
+        data.proposedTerms is string && data.proposedTerms.size() >= 2 && data.proposedTerms.size() <= 300 &&
+        data.message is string && data.message.size() >= 2 && data.message.size() <= 600 &&
+        data.meetupSpot is string && data.meetupSpot.size() <= 120 &&
+        data.status in ['pending', 'accepted', 'declined', 'returned', 'completed', 'cancelled'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRequestMessage(data) {
+      return data.keys().hasAll([
+          'id', 'requestId', 'ownerId', 'requesterId',
+          'senderId', 'senderName', 'text', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'requestId', 'ownerId', 'requesterId',
+          'senderId', 'senderName', 'text', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.requestId) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.requesterId) &&
+        isValidId(data.senderId) &&
+        data.senderId == request.auth.uid &&
+        (data.senderId == data.ownerId || data.senderId == data.requesterId) &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 500 &&
+        data.createdAt is timestamp;
+    }
+
+    match /studentProfiles/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        isValidStudentProfile(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isOwner(userId) &&
+        isValidStudentProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'collegeName', 'collegeDomain',
+          'collegeVerified', 'verificationMethod',
+          'department', 'graduationYear', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /studentAccounts/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        isValidStudentAccount(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isOwner(userId) &&
+        isValidStudentAccount(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().authEmail == existing().authEmail &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['collegeEmail', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /emailVerifications/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        isValidEmailVerification(incoming()) &&
+        incoming().uid == userId &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isOwner(userId) &&
+        isValidEmailVerification(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            incoming().status == 'pending' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'targetEmail', 'collegeDomain', 'collegeName', 'code', 'status', 'updatedAt'
+            ])
+          ) ||
+          (
+            existing().status == 'pending' &&
+            incoming().status == 'verified' &&
+            incoming().code == existing().code &&
+            incoming().targetEmail == existing().targetEmail &&
+            incoming().collegeDomain == existing().collegeDomain &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /listings/{listingId} {
+      allow get: if isValidId(listingId) && (
+        resource.data.status in ['available', 'reserved', 'completed'] ||
+        (isSignedIn() && resource.data.ownerId == request.auth.uid)
+      );
+      allow list: if resource.data.status == 'available' ||
+        (isSignedIn() && resource.data.ownerId == request.auth.uid);
+      allow create: if isSignedIn() &&
+        isValidId(listingId) &&
+        isValidListing(incoming()) &&
+        incoming().id == listingId &&
+        incoming().status == 'available' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/studentProfiles/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/studentProfiles/$(request.auth.uid)).data.collegeVerified == true &&
+        get(/databases/$(database)/documents/studentProfiles/$(request.auth.uid)).data.collegeDomain == incoming().ownerCollegeDomain &&
+        get(/databases/$(database)/documents/studentProfiles/$(request.auth.uid)).data.collegeName == incoming().ownerCollege;
+      allow update: if isSignedIn() &&
+        isValidId(listingId) &&
+        isValidListing(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        existing().status in ['available', 'reserved'] &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().ownerCollegeDomain == existing().ownerCollegeDomain &&
+        incoming().ownerVerified == existing().ownerVerified &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'description', 'category', 'transactionMode',
+              'campusScope', 'price', 'priceUnit', 'depositAmount',
+              'durationDays', 'condition', 'semesterUsed', 'courseCode',
+              'imageKey', 'updatedAt'
+            ])
+          ) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isSignedIn() && isValidId(listingId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /exchangeRequests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && (
+        resource.data.requesterId == request.auth.uid ||
+        resource.data.ownerId == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        resource.data.requesterId == request.auth.uid ||
+        resource.data.ownerId == request.auth.uid
+      );
+      allow create: if isSignedIn() &&
+        isValidId(requestId) &&
+        isValidExchangeRequest(incoming()) &&
+        incoming().id == requestId &&
+        incoming().requesterId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/studentProfiles/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/studentProfiles/$(request.auth.uid)).data.collegeVerified == true &&
+        get(/databases/$(database)/documents/studentProfiles/$(request.auth.uid)).data.collegeDomain == incoming().requesterCollegeDomain &&
+        get(/databases/$(database)/documents/studentProfiles/$(request.auth.uid)).data.collegeName == incoming().requesterCollege &&
+        exists(/databases/$(database)/documents/listings/$(incoming().listingId)) &&
+        get(/databases/$(database)/documents/listings/$(incoming().listingId)).data.status == 'available' &&
+        get(/databases/$(database)/documents/listings/$(incoming().listingId)).data.ownerId == incoming().ownerId &&
+        (
+          get(/databases/$(database)/documents/listings/$(incoming().listingId)).data.campusScope == 'all_colleges' ||
+          get(/databases/$(database)/documents/listings/$(incoming().listingId)).data.ownerCollegeDomain == incoming().requesterCollegeDomain
+        );
+      allow update: if isSignedIn() &&
+        isValidId(requestId) &&
+        isValidExchangeRequest(incoming()) &&
+        existing().status in ['pending', 'accepted'] &&
+        incoming().id == existing().id &&
+        incoming().listingId == existing().listingId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().requesterId == existing().requesterId &&
+        incoming().requesterCollegeDomain == existing().requesterCollegeDomain &&
+        incoming().requesterVerified == existing().requesterVerified &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        (
+          (
+            existing().ownerId == request.auth.uid &&
+            existing().status == 'pending' &&
+            incoming().status in ['accepted', 'declined']
+          ) ||
+          (
+            existing().ownerId == request.auth.uid &&
+            existing().status == 'accepted' &&
+            incoming().status in ['returned', 'completed']
+          ) ||
+          (
+            existing().requesterId == request.auth.uid &&
+            existing().status == 'pending' &&
+            incoming().status == 'cancelled'
+          )
+        );
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(requestId) && isValidId(messageId) && (
+          resource.data.ownerId == request.auth.uid ||
+          resource.data.requesterId == request.auth.uid
+        );
+        allow list: if isSignedIn() && (
+          resource.data.ownerId == request.auth.uid ||
+          resource.data.requesterId == request.auth.uid
+        );
+        allow create: if isSignedIn() &&
+          isValidId(requestId) &&
+          isValidId(messageId) &&
+          isValidRequestMessage(incoming()) &&
+          incoming().id == messageId &&
+          incoming().requestId == requestId &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/exchangeRequests/$(requestId)) &&
+          get(/databases/$(database)/documents/exchangeRequests/$(requestId)).data.status in ['pending', 'accepted'] &&
+          get(/databases/$(database)/documents/exchangeRequests/$(requestId)).data.ownerId == incoming().ownerId &&
+          get(/databases/$(database)/documents/exchangeRequests/$(requestId)).data.requesterId == incoming().requesterId;
+        allow update, delete: if false;
+      }
+    }
+  }
+}

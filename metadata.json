@@ -1,0 +1,6 @@
+{
+  "name": "QuadSwap — College Material Exchange",
+  "description": "Verified college marketplace to sell, borrow, rent, or lend semester project materials like Arduino kits, lab coats, and textbooks across campuses.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
